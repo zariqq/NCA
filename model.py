@@ -34,14 +34,26 @@ class NCA(nn.Module):
 
         nn.init.zeros_(self.mlp[2].weight)
         nn.init.zeros_(self.mlp[2].bias)
-
-    def stochastic_update(update, probability):
-        rand_mask = torch.rand(update.shape[-2:]) < probability
-
-        return update * rand_mask
+    
 
     def forward(self, x: torch.Tensor):
         B, C, H, W = x.shape
 
         h = self.conv(x)  # -> (B, C * 3, H, W)
         h = self.mlp(h)  # -> (B, C, H, W)
+
+        # stochastic update
+        rand_mask = (torch.random(B, 1, H, W) < 0.5).float()
+        h = x + h * rand_mask
+
+        # alive masking
+        alpha = x[:,3:4,:,:] # (B, 1, H, W)
+        alive_mask = nn.functional.max_pool2d(alpha, kernel_size=3, padding=1, stride=1) > 0.1
+        h = h * alive_mask
+
+        return h
+
+
+
+
+
